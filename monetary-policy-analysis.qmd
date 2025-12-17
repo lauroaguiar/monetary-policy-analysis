@@ -1,0 +1,350 @@
+---
+title: "Overview Política Monetária Brasileira"
+subtitle: "IbMacro | Maio"
+author: "Lauro Aguiar e Márcia Santos"
+date: now
+toc: true 
+toc_float:
+      collapsed: yes
+      smooth_scroll: yes
+theme: cosmo
+format: 
+  html:
+    embed-resources: true
+    fig-width: 8
+    fig-height: 6
+    fig-dpi: 100
+editor: visual
+runtime: shiny
+editor_options: 
+  chunk_output_type: console
+---
+
+Conhecimento
+
+Comando para ver todos os itens em uma coluna num DF.
+
+-   unique(df\$coluna)
+
+# Pacotes e Pallete
+
+Pallete
+
+```{r}
+"#002C5E"
+"#02023C"
+"#FEB712"
+"#A6A6A6"
+"#46B1E1"
+"#3A3A3A"
+
+```
+
+Pacotes
+
+```{r functions_packages}
+#| echo: false
+#| warning: false 
+
+options(repos = c(CRAN = "https://cloud.r-project.org/"))
+
+# Pacotes necessários
+packages <- c("ggplot2", "rbcb", "lubridate", "shiny", "dplyr", "zoo", "plotly", 
+              "RcppRoll", "reshape2", "DT", "scales", "stringr", "viridis", "ggthemes", "tidyr","ggrepel","devtools","seastests","jsonlite")
+
+devtools::install_github("KMueller-Lab/Global-Macro-Database-R",force=TRUE)
+
+# Instalando pacotes ausentes
+installed_packages <- packages %in% rownames(installed.packages())
+if (any(!installed_packages)) {
+  install.packages(packages[!installed_packages])
+}
+
+# Carregando pacotes
+invisible(lapply(packages, library, character.only = TRUE))
+```
+
+# Taxa Selic
+
+::: panel-tabset
+## Histórico da Selic
+
+```{r historico_selic}
+#| echo: false
+#| warning: false 
+
+label <- c("Selic Meta", "Selic Efetiva")
+source <- "Fonte: Banco Central do Brasil (BCB) e elaboração própria."
+title <- "Histórico da Taxa Selic"
+subtitle <- paste("Período:", format(min(selic_completa$date), "%b/%Y"), "a", format(max(selic_completa$date), "%b/%Y"))
+
+interactive.line.plot(selic_completa, title, subtitle, label, source)
+```
+
+## Selic vs IPCA
+
+```{r selic_vs_ipca}
+#| echo: false
+#| warning: false 
+
+# Juntando dados de Selic e IPCA
+selic_ipca <- selic_completa %>%
+  select(date, Selic_Meta) %>%
+  left_join(ipca_acumulado_12m %>% select(date, IPCA_12m), by = "date") %>%
+  filter(!is.na(IPCA_12m)) %>%
+  rename(IPCA = IPCA_12m) %>%
+  left_join(metas_inflacao %>% select(date, Meta_Centro), by = "date") %>%
+  filter(!is.na(Meta_Centro))
+
+label <- c("Selic Meta", "IPCA 12m", "Meta Inflação")
+source <- "Fonte: Banco Central do Brasil (BCB) e elaboração própria."
+title <- "Taxa Selic vs. IPCA Acumulado 12 meses"
+subtitle <- paste("Período:", format(min(selic_ipca$date), "%b/%Y"), "a", format(max(selic_ipca$date), "%b/%Y"))
+
+interactive.line.plot(selic_ipca, title, subtitle, label, source)
+```
+
+## Juro Real
+
+```{r juro_real}
+#| echo: false
+#| warning: false 
+
+label <- c("Selic Meta", "IPCA 12m", "Juro Real")
+source <- "Fonte: Banco Central do Brasil (BCB) e elaboração própria."
+title <- "Juro Real (Selic - IPCA)"
+subtitle <- paste("Período:", format(min(juro_real_data$date), "%b/%Y"), "a", format(max(juro_real_data$date), "%b/%Y"))
+
+interactive.line.plot(juro_real_data, title, subtitle, label, source)
+```
+
+## Spread Selic-IPCA
+
+```{r spread_selic_ipca}
+#| echo: false
+#| warning: false 
+
+label <- c("Spread Selic-IPCA")
+source <- "Fonte: Banco Central do Brasil (BCB) e elaboração própria."
+title <- "Spread entre Taxa Selic e IPCA"
+subtitle <- paste("Período:", format(min(spread_selic_ipca$date), "%b/%Y"), "a", format(max(spread_selic_ipca$date), "%b/%Y"))
+
+interactive.bar.plot(spread_selic_ipca, title, subtitle, label, source)
+```
+:::
+
+# Metas de Inflação
+
+::: panel-tabset
+## Metas e IPCA
+
+```{r metas_ipca}
+#| echo: false
+#| warning: false 
+
+# Juntando metas de inflação e IPCA
+metas_ipca_data <- metas_inflacao %>%
+  left_join(ipca_acumulado_12m %>% select(date, IPCA_12m), by = "date") %>%
+  filter(!is.na(IPCA_12m))
+
+label <- c("IPCA 12m", "Meta Centro", "Limite Inferior", "Limite Superior")
+source <- "Fonte: Banco Central do Brasil (BCB) e elaboração própria."
+title <- "IPCA vs. Regime de Metas de Inflação"
+subtitle <- paste("Período:", format(min(metas_ipca_data$date), "%b/%Y"), "a", format(max(metas_ipca_data$date), "%b/%Y"))
+
+interactive.line.plot(metas_ipca_data, title, subtitle, label, source)
+```
+
+## Desvio da Meta
+
+```{r desvio_meta}
+#| echo: false
+#| warning: false 
+
+# Calculando desvio da meta de inflação
+desvio_meta_data <- metas_ipca_data %>%
+  mutate(Desvio = IPCA_12m - Meta_Centro) %>%
+  select(date, Desvio)
+
+label <- c("Desvio da Meta")
+source <- "Fonte: Banco Central do Brasil (BCB) e elaboração própria."
+title <- "Desvio do IPCA em Relação à Meta"
+subtitle <- paste("Período:", format(min(desvio_meta_data$date), "%b/%Y"), "a", format(max(desvio_meta_data$date), "%b/%Y"))
+
+interactive.bar.plot(desvio_meta_data, title, subtitle, label, source)
+```
+:::
+
+# Expectativas
+
+::: panel-tabset
+## Expectativas Selic
+
+```{r expectativas_selic}
+#| echo: false
+#| warning: true 
+
+try({
+  # Processando expectativas de Selic para visualização
+  expectativas_selic_viz <- expectativas_selic %>%
+    filter(reference_date >= format(Sys.Date(), "%Y")) %>%
+    mutate(ano = as.numeric(reference_date)) %>%
+    filter(ano <= as.numeric(format(Sys.Date(), "%Y")) + 2) %>%
+    group_by(date, reference_date) %>%
+    summarise(expectativa = mean(mean), .groups = "drop") %>%
+    pivot_wider(names_from = reference_date, values_from = expectativa) %>%
+    select(date, starts_with("20")) # Selecionar apenas colunas de anos
+  
+  # Convertendo nomes de colunas para legendas adequadas
+  names(expectativas_selic_viz)[-1] <- paste0("Selic ", names(expectativas_selic_viz)[-1])
+  
+  # Filtrar últimos 2 anos
+  expectativas_selic_viz <- expectativas_selic_viz %>%
+    filter(date >= Sys.Date() - 730)
+  
+  # Verificar se temos dados
+  if(nrow(expectativas_selic_viz) > 0 && ncol(expectativas_selic_viz) > 1) {
+    label <- names(expectativas_selic_viz)[-1]
+    source <- "Fonte: Banco Central do Brasil (Boletim Focus) e elaboração própria."
+    title <- "Expectativas para Taxa Selic (Boletim Focus)"
+    subtitle <- paste("Período:", format(min(expectativas_selic_viz$date), "%b/%Y"), "a", format(max(expectativas_selic_viz$date), "%b/%Y"))
+    
+    interactive.line.plot(expectativas_selic_viz, title, subtitle, label, source)
+  } else {
+    plotly_empty <- plot_ly() %>%
+      layout(title = "Dados não disponíveis para Expectativas de Selic",
+             xaxis = list(title = ""),
+             yaxis = list(title = ""))
+    plotly_empty
+  }
+}, silent = FALSE)
+```
+
+## Expectativas IPCA
+
+```{r expectativas_ipca_plot}
+#| echo: false
+#| warning: false 
+
+try({
+  # Processando expectativas de IPCA para visualização
+  expectativas_ipca_viz <- expectativas_ipca %>%
+    filter(reference_date >= format(Sys.Date(), "%Y")) %>%
+    mutate(ano = as.numeric(reference_date)) %>%
+    filter(ano <= as.numeric(format(Sys.Date(), "%Y")) + 2) %>%
+    group_by(date, reference_date) %>%
+    summarise(expectativa = mean(mean), .groups = "drop") %>%
+    pivot_wider(names_from = reference_date, values_from = expectativa) %>%
+    select(date, starts_with("20")) # Selecionar apenas colunas de anos
+  
+  # Convertendo nomes de colunas para legendas adequadas
+  names(expectativas_ipca_viz)[-1] <- paste0("IPCA ", names(expectativas_ipca_viz)[-1])
+  
+  # Filtrar últimos 2 anos
+  expectativas_ipca_viz <- expectativas_ipca_viz %>%
+    filter(date >= Sys.Date() - 730)
+  
+  # Verificar se temos dados
+  if(nrow(expectativas_ipca_viz) > 0 && ncol(expectativas_ipca_viz) > 1) {
+    label <- names(expectativas_ipca_viz)[-1]
+    source <- "Fonte: Banco Central do Brasil (Boletim Focus) e elaboração própria."
+    title <- "Expectativas para IPCA (Boletim Focus)"
+    subtitle <- paste("Período:", format(min(expectativas_ipca_viz$date), "%b/%Y"), "a", format(max(expectativas_ipca_viz$date), "%b/%Y"))
+    
+    interactive.line.plot(expectativas_ipca_viz, title, subtitle, label, source)
+  } else {
+    plotly_empty <- plot_ly() %>%
+      layout(title = "Dados não disponíveis para Expectativas de IPCA",
+             xaxis = list(title = ""),
+             yaxis = list(title = ""))
+    plotly_empty
+  }
+}, silent = TRUE)
+```
+
+## Expectativas vs Realizado
+
+```{r expectativas_vs_realizado}
+#| echo: false
+#| warning: false 
+
+try({
+  # Juntando expectativas com realizado
+  exp_vs_real <- data.frame(date = seq.Date(from = Sys.Date() - 730, to = Sys.Date(), by = "day"))
+  
+  # Adicionar Selic Realizada
+  exp_vs_real <- exp_vs_real %>%
+    left_join(selic_completa %>% select(date, Selic_Meta), by = "date")
+  
+  # Adicionar IPCA Realizado
+  exp_vs_real <- exp_vs_real %>%
+    left_join(ipca_acumulado_12m %>% select(date, IPCA_12m), by = "date")
+  
+  # Adicionar expectativas se disponíveis
+  if(exists("expectativas_selic_viz") && exists("expectativas_ipca_viz")) {
+    # Pegar apenas o ano atual
+    exp_selic_ano_atual <- expectativas_selic_viz %>%
+      select(date, contains(format(Sys.Date(), "%Y")))
+    
+    exp_ipca_ano_atual <- expectativas_ipca_viz %>%
+      select(date, contains(format(Sys.Date(), "%Y")))
+    
+    if(ncol(exp_selic_ano_atual) > 1 && ncol(exp_ipca_ano_atual) > 1) {
+      exp_vs_real <- exp_vs_real %>%
+        left_join(exp_selic_ano_atual, by = "date") %>%
+        left_join(exp_ipca_ano_atual, by = "date")
+      
+      # Renomear para simplificar
+      names(exp_vs_real)[3:ncol(exp_vs_real)] <- c("Selic Realizada", "IPCA Realizado", 
+                                                 "Selic Expectativa", "IPCA Expectativa")
+      
+      label <- c("Selic Realizada", "IPCA Realizado", "Selic Expectativa", "IPCA Expectativa")
+      source <- "Fonte: Banco Central do Brasil e elaboração própria."
+      title <- "Inflação e Selic: Realizado vs. Expectativas"
+      subtitle <- paste("Período:", format(min(exp_vs_real$date, na.rm = TRUE), "%b/%Y"), 
+                        "a", format(max(exp_vs_real$date, na.rm = TRUE), "%b/%Y"))
+      
+      # Remover linhas com todos NA
+      exp_vs_real <- exp_vs_real[rowSums(!is.na(exp_vs_real[,-1])) > 0,]
+      
+      interactive.line.plot(exp_vs_real, title, subtitle, label, source)
+    } else {
+      plotly_empty <- plot_ly() %>%
+        layout(title = "Dados insuficientes para comparação",
+               xaxis = list(title = ""),
+               yaxis = list(title = ""))
+      plotly_empty
+    }
+  } else {
+    plotly_empty <- plot_ly() %>%
+      layout(title = "Dados não disponíveis para comparação",
+             xaxis = list(title = ""),
+             yaxis = list(title = ""))
+    plotly_empty
+  }
+}, silent = TRUE)
+```
+:::
+
+# Análise e Perspectivas
+
+## Cenário Atual da Política Monetária
+
+Backup
+
+```{r}
+  # Processando expectativas de IPCA
+  exp_ipca_fim_atual <- expectativas_ipca %>%
+    filter(date >= Sys.Date() - 30, reference_date == format(Sys.Date(), "%Y")) %>%
+    group_by(date) %>%
+    summarise(expectativa = mean(mean)) %>%
+    arrange(date) %>%
+    slice_tail(n = 1)
+  
+  exp_ipca_fim_proximo <- expectativas_ipca %>%
+    filter(date >= Sys.Date() - 30, reference_date == as.character(as.numeric(format(Sys.Date(), "%Y")) + 1)) %>%
+    group_by(date) %>%
+    summarise(expectativa = mean(mean)) %>%
+    arrange(date) %>%
+    slice_tail(n = 1)
+```
