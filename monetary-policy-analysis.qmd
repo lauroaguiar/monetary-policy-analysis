@@ -20,12 +20,6 @@ editor_options:
   chunk_output_type: console
 ---
 
-Conhecimento
-
-Comando para ver todos os itens em uma coluna num DF.
-
--   unique(df\$coluna)
-
 # Pacotes e Pallete
 
 Pallete
